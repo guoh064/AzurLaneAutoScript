@@ -1,3 +1,4 @@
+import importlib
 import re
 from datetime import datetime
 
@@ -12,10 +13,11 @@ from module.war_archives.assets import WAR_ARCHIVES_CAMPAIGN_CHECK
 
 class CampaignEvent(CampaignStatus):
     def get_capsule_event(self, folder):
-        if folder == 'event_20261008_cn':
-            from campaign.event_20261008_cn.campaign_base import CAPSULE_RERUN_EVENTS
-            from module.event.capsule_rerun import CapsuleEvent
-            return CapsuleEvent(self.config, self.device, CAPSULE_RERUN_EVENTS)
+        if folder not in ('event_20261008_cn', 'event_20261203_cn'):
+            return None
+        from module.event.capsule_rerun import CapsuleEvent
+        campaign_base = importlib.import_module(f'campaign.{folder}.campaign_base')
+        return CapsuleEvent(self.config, self.device, campaign_base.CAPSULE_RERUN_EVENTS)
 
     def _reset_gems_farming(self, tasks):
         """

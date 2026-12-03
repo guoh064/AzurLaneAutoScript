@@ -1,0 +1,3 @@
+from campaign.event_20261008_cn.campaign_base import CAPSULE_RERUN_EVENTS as EVENTS_20261008
+
+CAPSULE_RERUN_EVENTS = EVENTS_20261008 + ('event_20251218_cn',)

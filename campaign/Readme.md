@@ -4,6 +4,8 @@ The `/campaign` directory is used to place map files.
 
 To add a new event, add a new row in here, and run `python -m module.config.config_updater`. Some date in directory not equal to Aired date, because they use the map files in old events. Use `Ctrl+F` to search what you want.
 
+For a Capsule Rerun, register the directory in `CampaignEvent.get_capsule_event` and define `CAPSULE_RERUN_EVENTS` in its `campaign_base.py`. This tuple lists the original campaign directories available for that edition. See [the December 2026 edition](event_20261203_cn/campaign_base.py) for an example that extends an earlier lineup.
+
 **Aired Date** The date that the event aired for the first time.
 
 **Directory** The directory where contains map files of an event are stored.
@@ -321,3 +323,4 @@ To add a new event, add a new row in here, and run `python -m module.config.conf
 | 20261022   | event 20261008 cn        | Capsule Rerun                                | -                          | -                                                  | -                                    | 自選輕量復刻               |
 | 20261029   | event 20261022 cn        | Tempesta and the Corridor of Fog             | -                          | -                                                  | -                                    | 飓风与雾霭回廊             |
 | 20261124   | coalition 20261124       | The Transfer Student of Veritas Academy      | 真理学院的转校生           | The Transfer Student of Veritas Academy            | 真理学園の転校生                     | -                          |
+| 20261203   | event 20261203 cn        | Capsule Rerun                                | 自选轻量复刻               | Capsule Rerun                                      | 選べる軽量化海域復刻                 | -                          |
