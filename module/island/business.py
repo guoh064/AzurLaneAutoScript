@@ -18,7 +18,7 @@ from module.ui.page import page_island_manage
 
 BUSINESS_DETECT_AREA = (210, 72, 1203, 685)
 BUSINESS_ENTRANCE_AREA = (794, 84, 950, 120)
-BUSINESS_NAME_AREA = (210, 72, 480, 685)
+BUSINESS_NAME_AREA = (210, 72, 610, 685)
 # The title centre is 23-24 pixels below the card's top in the CN/JP captures.
 BUSINESS_TITLE_CENTER_Y = 24
 BUSINESS_TOP_Y = 88
@@ -102,6 +102,17 @@ class IslandBusiness(IslandRestaurant):
     def get_restaurant_button(self, restaurant_id):
         return next((button for identity, button in self.restaurant_buttons
                      if identity == restaurant_id), None)
+
+    def _wait_for_restaurant_list(self, visible_count):
+        previous = None
+        for _ in self.loop(timeout=5, skip_first=False):
+            rows = [(restaurant_id, button.area[1]) for restaurant_id, button in self.restaurant_buttons]
+            if len(rows) >= visible_count and rows == previous:
+                return True
+            previous = rows
+        logger.warning('Restaurant list did not settle after returning to island management '
+                       f'(expected {visible_count} visible cards, last rows {previous})')
+        return False
 
     def get_restaurant_id(self, button):
         for _ in self.loop(timeout=4):
@@ -199,6 +210,7 @@ class IslandBusiness(IslandRestaurant):
                 self.next_restaurant()
                 continue
             logger.info(f"Restaurant {restaurant} is ready")
+            visible_count = len(self.restaurant_buttons)
             for _ in self.loop(timeout=10):
                 if self.appear(page_island_manage.check_button, offset=(20, 20), interval=1):
                     button = self.get_restaurant_button(restaurant_id)
@@ -221,13 +233,11 @@ class IslandBusiness(IslandRestaurant):
                     next_run_time[restaurant_id], datetime.now() + timedelta(hours=8))
                 logger.info(f"Required waitress occupied, retry restaurant {restaurant} at {next_run_time[restaurant_id]}")
             self.ui_back(page_island_manage.check_button)
-            for _ in self.loop(timeout=0.8, skip_first=False):
-                if self.appear(page_island_manage.check_button, offset=(0, 20)):
-                    break
-            if restaurant_id in unchecked_restaurants:
-                unchecked_restaurants.remove(restaurant_id)
+            unchecked_restaurants.remove(restaurant_id)
             if success:
                 next_run_time[restaurant_id] = datetime.now() + timedelta(hours=8)
-                # Since dealt restaurants will be moved to the bottom,
-                # we can directly check the next one without swiping
+            # Starting a restaurant reorders the list. Resume at the same index once the cards settle.
+            if unchecked_restaurants and not self._wait_for_restaurant_list(visible_count):
+                self.config.task_delay(success=False, target=min(next_run_time.values()))
+                return
         self.config.task_delay(target=min(next_run_time.values()))
