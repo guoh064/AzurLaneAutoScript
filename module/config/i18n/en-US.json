@@ -70,10 +70,6 @@
       "name": "Event General",
       "help": ""
     },
-    "Coalition": {
-      "name": "The Transfer Student of Veritas Academy",
-      "help": ""
-    },
     "Event": {
       "name": "Event",
       "help": ""
@@ -98,6 +94,10 @@
       "name": "Valley Hospital",
       "help": ""
     },
+    "Coalition": {
+      "name": "The Transfer Student of Veritas Academy",
+      "help": ""
+    },
     "EventShop": {
       "name": "Event Shop",
       "help": ""
@@ -105,10 +105,6 @@
     "WarArchives": {
       "name": "War Archives",
       "help": "Due to the lack of maintenance of war archives, continuous clear may not work normally, if Alas runs abnormally, Please manually finish clearing and use auto search"
-    },
-    "CoalitionSp": {
-      "name": "The Transfer Student of Veritas Academy SP",
-      "help": ""
     },
     "EventA": {
       "name": "Event Daily A",
@@ -132,6 +128,10 @@
     },
     "RaidDaily": {
       "name": "Raid Daily",
+      "help": ""
+    },
+    "CoalitionSp": {
+      "name": "The Transfer Student of Veritas Academy SP",
       "help": ""
     },
     "Commission": {
