@@ -238,6 +238,10 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
         record = None
         confirm_timer = Timer(0.6, count=2).start()
         for _ in self.loop(skip_first=skip_first_screenshot):
+            if self.handle_tb_message():
+                record = None
+                confirm_timer.reset()
+                continue
             self.update_os()
             current = self.view.backend.homo_loca
             logger.attr('homo_loca', current)
@@ -394,6 +398,11 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
                     self.enemy_searching_color_initial()
 
             # Arrive
+            if self.handle_tb_message():
+                record = None
+                confirm_timer.reset()
+                stuck_timer.reset()
+                continue
             # Check colors, because screen goes black when something is unlocking.
             # A direct use of IN_MAP, basically `self.is_in_map() and IN_MAP.match_template_color()`
             if self.match_template_color(IN_MAP, offset=(200, 5)):
