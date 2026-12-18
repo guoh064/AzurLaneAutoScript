@@ -6,7 +6,7 @@ from module.exception import MapWalkError
 from module.map.map_grids import SelectedGrids
 from module.map_detection.os_grid import OSGridInfo
 from module.os.assets import MAP_EXIT
-from module.os.fleet import OSFleet
+from module.os.fleet import BossFleet, OSFleet
 from module.os.map import OSMap
 from module.os.radar import Radar
 from module.os_handler.assets import PORT_ENTER
@@ -188,3 +188,88 @@ def test_unreachable_question_refreshes_radar_for_boss(main):
     main.os_goto.return_value = 'unreachable'
     main.question_goto()
     assert main.radar.select(is_enemy=True).first_or_none().location == (0, -2)
+
+
+@pytest.fixture
+def boss(main):
+    fleet = BossFleet(1)
+    main.stat = MagicMock()
+    main.parse_fleet_filter = Mock(return_value=[fleet])
+    main.fleet_set = Mock(return_value=True)
+    main.handle_os_map_fleet_lock = Mock()
+    main.fleet_low_resolve_appear = Mock(return_value=False)
+    main.map_exit = Mock()
+    main.boss_leave = Mock()
+    return fleet
+
+
+@pytest.mark.parametrize('second,waypoint', [(None, (1, -2)), ((1, 0), (1, 0))])
+def test_month_approach_uses_second_question_or_offset(main, second, waypoint):
+    first = [('is_question', (0, 5))]
+    markers = first + [('is_question', second)] if second else first
+    radar_route(main, first, markers, [('is_enemy', (0, -2))])
+    main.os_goto.return_value = 'stopped'
+    main.month_boss_approach()
+    assert main.os_goto.call_args_list == [call((1, -1), drop=None), call(waypoint, drop=None)]
+
+
+@pytest.mark.parametrize('approach', ['stopped', 'combat'])
+def test_monthly_boss_tracks_enemy_after_approach(main, boss, approach):
+    question = ('is_question', (0, 5))
+    radar_route(main, [question], [question, ('is_enemy', (0, -4))],
+                [('is_enemy', (0, -2))], [('is_question', (0, -1))])
+    main.os_goto.side_effect = [approach, 'stopped', 'combat']
+    assert main.boss_clear(is_month=True)
+    drop = main.stat.new.return_value.__enter__.return_value
+    assert main.os_goto.call_args_list == [
+        call((1, -1), drop=drop), call((0, -2), wait_for='stop', drop=drop),
+        call((0, -2), wait_for='combat', drop=drop),
+    ]
+    main.map_exit.assert_called_once()
+
+
+def test_monthly_approach_combat_does_not_chase_exit(main, boss):
+    radar_route(main, [('is_question', (0, 4))], [('is_question', (0, -2))])
+    main.os_goto.side_effect = ['combat']
+    assert main.boss_clear(is_month=True)
+    main.map_exit.assert_called_once()
+
+
+@pytest.mark.parametrize('result,remaining', [('unreachable', []), ('combat', [('is_enemy', (0, -2))])])
+def test_question_alone_does_not_prove_monthly_victory(main, boss, result, remaining):
+    radar_route(main, [('is_enemy', (0, -2))], remaining + [('is_question', (1, 0))])
+    main.os_goto.side_effect = [result]
+    assert not main.boss_clear(is_month=True)
+    main.boss_leave.assert_called_once()
+    main.map_exit.assert_not_called()
+
+
+@pytest.mark.parametrize('monthly', [True, False])
+def test_first_fleet_leaves_and_moves_aside_before_second_attacks(main, boss, monthly):
+    boss.standby_loca = (-1, -1)
+    main.parse_fleet_filter.return_value = [boss, BossFleet(2)]
+    actions = Mock()
+    main.fleet_set = actions.switch
+    main.boss_leave = actions.leave
+    main.os_goto = actions.move
+    actions.move.side_effect = ['combat', 'stopped', 'combat']
+    radar_route(main, [('is_enemy', (0, -2))], [('is_enemy', (0, -1))],
+                [('is_enemy', (1, 1))], [('is_question', (0, -1))])
+    assert main.boss_clear(is_month=monthly)
+    drop = main.stat.new.return_value.__enter__.return_value
+    assert actions.mock_calls == [
+        call.switch(1), call.move((0, -2), wait_for='combat', drop=drop), call.leave(),
+        call.move((-1, -2), wait_for='stop', drop=drop),
+        call.switch(2), call.move((1, 1), wait_for='combat', drop=drop),
+    ]
+
+
+@pytest.mark.parametrize('standby, moves', [((0, -1), [(0, -2)]), ((0, 0), [])])
+def test_low_resolve_fleet_approaches_only_with_standby_slot(main, boss, standby, moves):
+    main.fleet_low_resolve_appear.return_value = True
+    boss.standby_loca = standby
+    radar_route(main, [('is_question', (-1, 5))], [('is_question', (0, 2))])
+    main.os_goto.side_effect = ['stopped']
+    assert not main.boss_clear(is_month=True)
+    assert [move.args[0] for move in main.os_goto.call_args_list] == moves
+    main.boss_leave.assert_not_called()
