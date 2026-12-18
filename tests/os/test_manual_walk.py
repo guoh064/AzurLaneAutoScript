@@ -1,12 +1,15 @@
-from unittest.mock import Mock, call
+from types import SimpleNamespace
+from unittest.mock import MagicMock, Mock, call
 
 import pytest
 
 import module.base.timer as timer
 from module.combat.assets import GET_ITEMS_1
 from module.combat.combat import Combat as BaseCombat
+from module.daemon.os_daemon import AzurLaneDaemon
 from module.exception import RequestHumanTakeover
 from module.handler.assets import STORY_SKIP_3
+from module.os.assets import FLEET_EMP_DEBUFF, MAP_GOTO_GLOBE
 from module.os.fleet import OSFleet
 from module.os_handler.assets import CLICK_SAFE_AREA
 from module.os_shop.assets import PORT_SUPPLY_CHECK
@@ -17,8 +20,8 @@ STABLE = ['map'] * 4
 @pytest.fixture
 def walk(monkeypatch):
     """Feed screenshots to the real loop, timers and map event handler."""
-    def build(frames, interval=0.6):
-        main = object.__new__(OSFleet)
+    def build(frames, cls=OSFleet, interval=0.6):
+        main = object.__new__(cls)
         main.device = Mock(image='map')
         main.interval_timer = {}
         main.fleet_show_index = 1
@@ -179,3 +182,58 @@ def test_interaction_after_dock_precedes_retry(walk, event, result):
 def test_early_stop_only_after_movement(walk, frames, result):
     main = walk(frames)
     assert main.os_goto('target', early_stop=main.tb_message_appear) == result
+
+
+def daemon(walk, frames, emp=False):
+    main = walk(frames, cls=AzurLaneDaemon)
+    main.config = MagicMock()
+    main._nearest_object_click_timer = Mock()
+    main.view = Mock()
+    main.radar = Mock()
+    main.convert_radar_to_local = Mock(side_effect=lambda point: point)
+    main.radar.nearest_object.return_value = SimpleNamespace(location=(0, -1))
+    appear = main.appear
+    main.appear = lambda button, **kw: (button is MAP_GOTO_GLOBE or
+                                        (emp and button is FLEET_EMP_DEBUFF) or appear(button, **kw))
+    return main
+
+
+@pytest.mark.parametrize('emp, first', [(False, (-2, -2)), (True, (0, -1))])
+def test_daemon_rescans_before_each_move(walk, emp, first):
+    main = daemon(walk, (['moving'] + STABLE) * 2, emp)
+    main.radar.nearest_object.return_value = None
+    targets = iter([(-2, -3), (0, 1)])
+
+    def scan():
+        main.radar.nearest_object.return_value = SimpleNamespace(location=next(targets))
+
+    main.predict_radar = scan
+    assert main.click_nearest_object()
+    assert main.click_nearest_object()
+    assert main.device.click.call_args_list == [call(first), call((0, 1))]
+
+
+@pytest.mark.parametrize('event', ['battle', 'shop'])
+def test_daemon_handles_encounter_during_move(walk, event):
+    main = daemon(walk, ['moving', 'story', event])
+    assert main.click_nearest_object()
+    main.config.temporary.assert_called_once_with(STORY_ALLOW_SKIP=False)
+    main.device.click.assert_called_once_with((0, -1))
+    if event == 'battle':
+        main.combat.assert_called_once()
+    else:
+        main.os_shop_buy.assert_called_once_with(select_func=main.os_shop_get_item_to_buy_in_akashi)
+
+
+@pytest.mark.parametrize('frames', [['blocked'], []])
+def test_daemon_delays_next_attempt_after_failed_move(walk, frames):
+    main = daemon(walk, frames)
+    assert main.click_nearest_object()
+    main._nearest_object_click_timer.reset.assert_called_once()
+
+
+def test_daemon_skips_offscreen_target(walk):
+    main = daemon(walk, [])
+    main.convert_radar_to_local.side_effect = KeyError
+    assert not main.click_nearest_object()
+    main.device.click.assert_not_called()
