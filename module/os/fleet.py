@@ -854,6 +854,10 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
                 return None
 
             waypoint = radar_waypoint(np.add(boss.location, relative_position), has_fleet_step)
+            # Clipping a standby destination behind the boss can land on the boss itself.
+            if relative_position != (0, 0) and waypoint == boss.location:
+                x, y = waypoint
+                waypoint = (x + 1 if x <= 0 else x - 1, y)
             wait_for = 'combat' if waypoint == boss.location else 'stop'
             result = self._goto_waypoint(waypoint, wait_for=wait_for, drop=drop)
             if result in ('arrived', 'combat', 'unreachable'):

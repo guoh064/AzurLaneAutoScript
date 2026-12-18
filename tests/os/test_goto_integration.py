@@ -273,3 +273,24 @@ def test_low_resolve_fleet_approaches_only_with_standby_slot(main, boss, standby
     assert not main.boss_clear(is_month=True)
     assert [move.args[0] for move in main.os_goto.call_args_list] == moves
     main.boss_leave.assert_not_called()
+
+
+@pytest.mark.parametrize('side', [-1, 1])
+def test_step_limit_does_not_send_standby_fleet_onto_boss(main, side):
+    radar_route(main, [('is_enemy', (side, -2))], [('is_enemy', (side, 0))], [('is_enemy', (-side, 1))])
+    main.os_goto.return_value = 'stopped'
+    assert main.boss_goto(relative_position=(side, -1), has_fleet_step=True) == 'arrived'
+    assert main.os_goto.call_args_list == [
+        call((0, -2), wait_for='stop', drop=None), call((2 * side, -1), wait_for='stop', drop=None),
+    ]
+
+
+def test_low_resolve_fleet_detours_around_visible_boss(main, boss):
+    main.fleet_low_resolve_appear.return_value = True
+    boss.standby_loca = (0, -1)
+    radar_route(main, [('is_question', (0, 2))], [('is_enemy', (0, -4))],
+                [('is_enemy', (0, -2))], [('is_enemy', (-1, 0))], [('is_enemy', (0, 1))])
+    main.os_goto.return_value = 'stopped'
+    assert not main.boss_clear(is_month=True)
+    assert [move.args[0] for move in main.os_goto.call_args_list] == [(1, -2), (0, -2), (1, -2), (-1, -1)]
+    main.boss_leave.assert_not_called()
