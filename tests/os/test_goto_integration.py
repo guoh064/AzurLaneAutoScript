@@ -190,6 +190,13 @@ def test_unreachable_question_refreshes_radar_for_boss(main):
     assert main.radar.select(is_enemy=True).first_or_none().location == (0, -2)
 
 
+def test_offscreen_waypoint_requests_new_screenshot(main):
+    main.convert_radar_to_local.side_effect = KeyError((6, 2))
+    assert main._goto_waypoint((1, -2)) == 'recheck'
+    main.device.screenshot.assert_called_once_with()
+    main.os_goto.assert_not_called()
+
+
 @pytest.fixture
 def boss(main):
     fleet = BossFleet(1)

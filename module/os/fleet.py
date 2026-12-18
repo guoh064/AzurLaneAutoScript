@@ -666,6 +666,14 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
 
         return fleets
 
+    def _waypoint_grid(self, waypoint):
+        """A radar waypoint may fall outside the view even after the camera-center fallback."""
+        try:
+            return self.convert_radar_to_local(waypoint)
+        except KeyError:
+            logger.info('Radar grid not on local map')
+            return None
+
     def _goto_waypoint(self, waypoint, *, view_ready=False, **kwargs):
         """Convert one radar waypoint to a clickable grid in the current view.
 
@@ -681,7 +689,7 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
         if not view_ready:
             self.update_os()
             self.predict()
-        grid = self.convert_radar_to_local(waypoint)
+        grid = self._waypoint_grid(waypoint)
         if grid is None:
             self.device.screenshot()
             return 'recheck'
@@ -1134,12 +1142,8 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
         waypoint = self.fleet_walk_limit(nearest.location, step=step)
         self.update_os()
         self.view.predict()
-        try:
-            grid = self.convert_radar_to_local(waypoint)
-        except KeyError:
-            grid = None
+        grid = self._waypoint_grid(waypoint)
         if grid is None:
-            logger.info('Radar grid not on local map')
             self._nearest_object_click_timer.reset()
             return False
 
