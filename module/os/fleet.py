@@ -8,8 +8,8 @@ from module.base.filter import Filter
 from module.base.timer import Timer
 from module.base.utils import point_limit
 from module.config.utils import dict_to_kv
-from module.exception import MapWalkError
-from module.handler.assets import MAINTENANCE_ANNOUNCE
+from module.exception import GameStuckError, MapWalkError
+from module.handler.assets import MAINTENANCE_ANNOUNCE, STORY_SKIP_3
 from module.logger import logger
 from module.map.fleet import Fleet
 from module.map.map_grids import SelectedGrids
@@ -255,6 +255,150 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
 
         logger.info('Camera stabled')
 
+    def os_goto(self, grid, wait_for='stop', drop=None, early_stop=None):
+        """Click a grid and wait for a stable map after any required interaction.
+
+        After a full dock interrupts combat, locate the fleet again and retry.
+        The dock handler manages enhancement, retirement and any failures.
+
+        Args:
+            grid (OSGrid): A grid in the current predicted view.
+            wait_for (str): 'stop' for movement alone, or one of 'story',
+                'get_items', 'akashi', 'combat'. Use 'get_items' to wait
+                through dialogue and optional item confirmation for a reward.
+            drop (DropImage): Optional drop recorder.
+            early_stop (callable): For 'stop' only, return early if this check
+                succeeds on an idle map frame after movement. Otherwise wait
+                for the usual stable map.
+
+        Returns:
+            str: The requested interaction once the map is stable. 'story'
+            covers dialogue choices, confirmations and skipped scenes.
+            It does not confirm which option was selected. Visiting the shop
+            returns 'akashi' even if there was dialogue before entry.
+            'stopped' means movement ended. 'recheck' asks the caller to rescan
+            if no movement was detected or the engagement marker is ambiguous or missing.
+            Neither proves arrival.
+            Combat returns 'combat' after post-battle map events settle, for
+            any wait condition. A map info bar while stopped before the first
+            interaction returns 'unreachable'.
+
+        Raises:
+            ValueError: Unknown wait condition, before clicking.
+            GameStuckError: The wait condition could not be confirmed.
+        """
+        if wait_for not in ('stop', 'story', 'get_items', 'akashi', 'combat'):
+            raise ValueError(f'Unknown manual walk condition: {wait_for}')
+        logger.info(f'OpSi goto {grid}, wait_for={wait_for}')
+        self.handle_info_bar()
+        self.handle_tb_message()
+        while 1:
+            self.device.click(grid)
+            outcome = self._os_goto_wait(wait_for, drop, early_stop=early_stop)
+            if outcome != 'dock_full':
+                logger.info(f'OpSi goto {grid} result: {outcome}')
+                return outcome
+
+            # Radar skips the fleet's own cell. The old grid moved with the camera.
+            self.update_os()
+            engaged = [cell for cell in self.view if cell.predict_caught_by_siren()]
+            if len(engaged) != 1:
+                logger.info(f'Expected one engagement marker after dock interruption, found {len(engaged)}')
+                return 'recheck'
+            grid = engaged[0]
+            logger.info(f'Retry combat at {grid} after dock interruption')
+
+    def _os_walk_frame(self, previous_offset):
+        """Classify this frame and keep an offset only for consecutive grid comparisons."""
+        if not self.is_in_map():
+            return 'off_map', None
+        if self.walk_badge_appear():
+            return 'walking', None
+        # The map UI can still match by luminance during a fade.
+        if not self.match_template_color(IN_MAP, offset=(200, 5)):
+            return 'transition', None
+
+        # The camera may keep scrolling after the last step.
+        offset = self.walk_grid_offset()
+        if offset is not None and previous_offset is not None:
+            if np.linalg.norm(np.subtract(offset, previous_offset)) >= 5.5:
+                return 'walking', offset
+        return 'idle', offset
+
+    def _os_goto_wait(self, wait_for, drop=None, early_stop=None):
+        """Observe the walk without touching the sea. Check the outcome on a stable map."""
+        expected_event = {'story': 'story_skip', 'get_items': 'map_get_items'}.get(wait_for)
+        # Brief returns to the map can separate movement, dialogue and rewards.
+        confirm_timer = Timer(1.5, count=3)
+        previous_offset = None
+        moved = False
+        interacted = False
+        result = None
+        last_event = None
+
+        for _ in self.loop(skip_first=False):
+            event = None
+            if result in ('combat', 'akashi'):
+                # Dialogue may still be waiting for a click over a visible map.
+                on_map = self.is_in_map() and not self.appear(STORY_SKIP_3, offset=(20, 20))
+            else:
+                frame, previous_offset = self._os_walk_frame(previous_offset)
+                if frame == 'walking':
+                    moved = True
+                    confirm_timer.clear()
+                    continue
+                on_map = frame == 'idle'
+
+                if self.combat_appear():
+                    self.combat(expected_end=self.is_in_map, fleet_index=self.fleet_show_index, save_get_items=drop)
+                    event = 'combat'
+                elif self.enemy_searching_appear():
+                    # The fleet stops during the abyssal scan before the map reloads.
+                    confirm_timer.clear()
+                    previous_offset = None
+                    continue
+                elif not interacted and frame != 'off_map' and self.info_bar_count():
+                    self.wait_until_info_bar_disappear()
+                    return 'unreachable'
+                elif self.appear(PORT_SUPPLY_CHECK, offset=(20, 20)):
+                    self.os_shop_buy(select_func=self.os_shop_get_item_to_buy_in_akashi)
+                    self.ui_back(appear_button=PORT_SUPPLY_CHECK, check_button=self.is_in_map,
+                                 skip_first_screenshot=True)
+                    event = 'akashi'
+                else:
+                    dock_prompt = self.retirement_appear()
+                    if dock_prompt or result == 'dock_full':
+                        # The prompt establishes the interruption even when the entry click returns False.
+                        handled = self.handle_retirement()
+                        if dock_prompt or handled:
+                            event = 'dock_full'
+
+            event = event or self.handle_map_event(drop=drop)
+            if event:
+                # A dialogue can precede the requested reward or shop.
+                if event in ('story_skip', 'map_get_items', 'dock_full'):
+                    interacted = True
+                if event == 'map_get_items' and last_event == 'story_skip':
+                    self.device.click_record_clear()
+                if event in ('combat', 'akashi', 'dock_full'):
+                    result = event
+                elif event == expected_event and result in (None, 'dock_full'):
+                    result = wait_for
+                last_event = event
+
+            if event or not on_map:
+                confirm_timer.clear()
+                previous_offset = None
+            elif wait_for == 'stop' and moved and result is None and early_stop is not None and early_stop():
+                return 'stopped'
+            elif confirm_timer.start().reached():
+                if result:
+                    return result
+                if wait_for == 'stop':
+                    return 'stopped' if moved else 'recheck'
+
+        raise GameStuckError(f'Manual move ended without confirming {wait_for}')
+
     def wait_until_walk_stable(self, confirm_timer=None, skip_first_screenshot=False, walk_out_of_step=True, drop=None):
         """
         Wait until homo_loca stabled.
@@ -317,7 +461,7 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
                 else:
                     continue
             if self.handle_popup_confirm('WALK_UNTIL_STABLE'):
-                # Confirm to submit items, in siren scanning devices
+                # Fallback for item confirmations outside the story popup window.
                 confirm_timer.reset()
                 stuck_timer.reset()
                 continue
