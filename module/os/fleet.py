@@ -288,12 +288,6 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
         stuck_timer = Timer(20, count=5).start()
         confirm_timer.reset()
 
-        def abyssal_expected_end():
-            # add handle_map_event() because OSCombat.combat_status() removes get_items
-            if self.handle_map_event(drop=drop):
-                return False
-            return self.is_in_map()
-
         for _ in self.loop(skip_first=skip_first_screenshot):
             # Map event
             event = self.handle_map_event(drop=drop)
@@ -358,7 +352,7 @@ class OSFleet(OSCamera, Combat, Fleet, OSAsh):
             if self.combat_appear():
                 # Use ui_back() for testing, because there are too few abyssal loggers every month.
                 # self.ui_back(check_button=self.is_in_map)
-                self.combat(expected_end=abyssal_expected_end, fleet_index=self.fleet_show_index, save_get_items=drop)
+                self.combat(expected_end=self.is_in_map, fleet_index=self.fleet_show_index, save_get_items=drop)
                 confirm_timer.reset()
                 stuck_timer.reset()
                 result.add('event')
