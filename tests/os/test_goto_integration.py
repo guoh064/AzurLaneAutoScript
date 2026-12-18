@@ -2,9 +2,14 @@ from unittest.mock import MagicMock, Mock, call
 
 import pytest
 
+from module.exception import MapWalkError
 from module.map.map_grids import SelectedGrids
 from module.map_detection.os_grid import OSGridInfo
+from module.os.assets import MAP_EXIT
+from module.os.fleet import OSFleet
 from module.os.map import OSMap
+from module.os.radar import Radar
+from module.os_handler.assets import PORT_ENTER
 
 
 @pytest.fixture
@@ -108,3 +113,78 @@ def test_mechanism_needs_two_stops(main):
     assert main.map_rescan_current(drop='record')
     assert main._solved_map_event == {'is_fleet_mechanism'}
     main.os_auto_search_run.assert_called_once_with(drop='record')
+
+
+def radar_route(main, *frames):
+    """Only a move changes the radar scene. Every scan uses the real target filters."""
+    def scan():
+        radar = Radar(main.config)
+        for kind, location in frames[main.os_goto.call_count]:
+            setattr(radar[location], kind, True)
+        main.radar = radar
+
+    main.predict_radar = scan
+    main.device.screenshot.side_effect = AssertionError('Unexpected extra scan')
+
+
+def test_port_arrival_uses_entrance_button_or_radar(main):
+    main.appear.side_effect = lambda button, **kw: button is PORT_ENTER
+    OSFleet.port_goto(main)
+    main.radar.port_predict.assert_not_called()
+    main.radar.port_predict.side_effect = [(1, 0), (0, 0)]
+    OSFleet.port_goto(main, allow_port_arrive=False)
+    main.os_goto.assert_called_once_with((1, 0), early_stop=None)
+
+
+def test_port_rechecks_route_and_signals_reentry(main):
+    main.radar.port_predict.side_effect = [(6, -3), (1, 0)]
+    main.os_goto.side_effect = ['recheck', 'unreachable']
+    with pytest.raises(MapWalkError):
+        OSFleet.port_goto(main)
+    assert [move.args[0] for move in main.os_goto.call_args_list] == [(3, -2), (1, 0)]
+    main.appear.side_effect = lambda button, **kw: button is PORT_ENTER
+    assert main.os_goto.call_args.kwargs['early_stop']()
+
+
+def test_relative_move_uses_nearest_matching_target_and_step_limit(main):
+    radar_route(main, [('is_port', (-4, 3)), ('is_port', (-1, 4)), ('is_question', (0, 1))])
+    main.relative_goto(is_port=True, near_by=True, relative_position=(3, -2), has_fleet_step=True)
+    main.os_goto.assert_called_once_with((1, 2), drop=None)
+
+
+@pytest.mark.parametrize('normal,marker', [(True, 'is_exclamation'), (False, 'is_question')])
+def test_month_room_waits_for_exit_after_entering(main, normal, marker):
+    radar_route(main, [('is_port', (-2, 4))],
+                [('is_port', (-3, 2)), (marker, (0, -3))], [(marker, (0, -1))])
+    exit_checks = []
+
+    def entered(button, **kw):
+        if button is MAP_EXIT:
+            exit_checks.append(main.os_goto.call_count)
+            return exit_checks[-1] == 3
+
+    main.appear.side_effect = entered
+    main.go_month_boss_room(is_normal=normal)
+    assert exit_checks[-1] == 3
+    assert [move.args[0] for move in main.os_goto.call_args_list] == [(1, 2), (0, -2), (0, -1)]
+
+
+def test_question_refocuses_then_tracks_question_instead_of_enemy(main):
+    main.view.select.side_effect = [SelectedGrids([])] + [SelectedGrids([object()])] * 3
+    main.fleet_reset_view = Mock(return_value=True)
+    main.wait_until_camera_stable = Mock()
+    radar_route(main, [('is_enemy', (0, 1)), ('is_question', (-3, -2))],
+                [('is_question', (0, -1))], [('is_enemy', (0, -2))])
+    main.os_goto.side_effect = ['stopped', 'recheck']
+    main.question_goto(has_fleet_step=True)
+    main.wait_until_camera_stable.assert_called_once_with()
+    assert main.os_goto.call_args_list == [call((-1, -2)), call((0, -1))]
+    assert main.predict.call_count == 4
+
+
+def test_unreachable_question_refreshes_radar_for_boss(main):
+    main.view.select.return_value = SelectedGrids([object()])
+    radar_route(main, [('is_question', (0, -1))], [('is_enemy', (0, -2))])
+    main.os_goto.return_value = 'unreachable'
+    main.question_goto()
+    assert main.radar.select(is_enemy=True).first_or_none().location == (0, -2)
