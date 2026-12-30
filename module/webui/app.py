@@ -43,6 +43,7 @@ import module.webui.lang as lang
 from module.config.config import AzurLaneConfig, Function
 from module.config.deep import deep_get, deep_iter, deep_set
 from module.config.env import IS_ON_PHONE_CLOUD
+from module.config.resource import read_resources
 from module.config.server import to_server
 from module.config.utils import (
     alas_instance,
@@ -57,6 +58,7 @@ from module.ocr.rpc import start_ocr_server_process, stop_ocr_server_process
 from module.submodule.submodule import load_config
 from module.submodule.utils import get_config_mod
 from module.webui.base import Frame
+from module.webui.dashboard import UPDATE_DASHBOARD, dashboard_html, dashboard_values
 from module.webui.discord_presence import close_discord_rpc, init_discord_rpc
 from module.webui.fastapi import asgi_app
 from module.webui.lang import _t, t
@@ -464,6 +466,8 @@ class AlasGUI(Frame):
         log = RichLog("log")
 
         with use_scope("logs"):
+            if self.alas_mod == "alas":
+                put_scope("dashboard", [put_html(dashboard_html())])
             put_scope(
                 "log-bar",
                 [
@@ -587,6 +591,18 @@ class AlasGUI(Frame):
             return
         self.alas_config.load()
         self.alas_config.get_next_task()
+
+        if self.alas_mod == "alas":
+            values = dashboard_values(
+                read_resources(self.alas_name),
+                self.alas_config.cross_get("EventGeneral.EventGeneral.PtLimit", 0),
+            )
+            changes = {
+                key: value for key, value in values.items()
+                if self.scope_expired_then_add(f"resource_{key}", value)
+            }
+            if changes:
+                run_js(UPDATE_DASHBOARD, changes=changes)
 
         alive = self.alas.alive
         if len(self.alas_config.pending_task) >= 1:

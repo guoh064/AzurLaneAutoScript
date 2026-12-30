@@ -1,4 +1,5 @@
 import module.config.server as server
+from module.config.resource import record_resources
 from module.ocr.ocr import Digit
 from module.shop.assets import *
 from module.ui.ui import UI
@@ -23,7 +24,13 @@ else:
 
 OCR_SHOP_VOUCHER = Digit(SHOP_VOUCHER, letter=(255, 255, 255), name='OCR_SHOP_VOUCHER')
 
+
 class ShopStatus(UI):
+    def _read_balance(self, key, ocr):
+        amount = ocr.ocr(self.device.image)
+        record_resources(self.config, **{key: amount})
+        return amount
+
     def status_get_gold_coins(self):
         """
         Returns:
@@ -32,8 +39,7 @@ class ShopStatus(UI):
         Pages:
             in:
         """
-        amount = OCR_SHOP_GOLD_COINS.ocr(self.device.image)
-        return amount
+        return self._read_balance('Coin', OCR_SHOP_GOLD_COINS)
 
     def status_get_gems(self):
         """
@@ -43,8 +49,7 @@ class ShopStatus(UI):
         Pages:
             in: page_shop, medal shop
         """
-        amount = OCR_SHOP_GEMS.ocr(self.device.image)
-        return amount
+        return self._read_balance('Gem', OCR_SHOP_GEMS)
 
     def status_get_medal(self):
         """
@@ -54,8 +59,7 @@ class ShopStatus(UI):
         Pages:
             in: page_shop, medal shop
         """
-        amount = OCR_SHOP_MEDAL.ocr(self.device.image)
-        return amount
+        return self._read_balance('Medal', OCR_SHOP_MEDAL)
 
     def status_get_merit(self):
         """
@@ -65,8 +69,7 @@ class ShopStatus(UI):
         Pages:
             in: page_shop, merit shop
         """
-        amount = OCR_SHOP_MERIT.ocr(self.device.image)
-        return amount
+        return self._read_balance('Merit', OCR_SHOP_MERIT)
 
     def status_get_guild_coins(self):
         """
@@ -76,8 +79,7 @@ class ShopStatus(UI):
         Pages:
             in: page_shop, guild shop
         """
-        amount = OCR_SHOP_GUILD_COINS.ocr(self.device.image)
-        return amount
+        return self._read_balance('GuildCoin', OCR_SHOP_GUILD_COINS)
 
     def status_get_core(self):
         """
@@ -87,8 +89,7 @@ class ShopStatus(UI):
         Pages:
             in: page_shop, core shop
         """
-        amount = OCR_SHOP_CORE.ocr(self.device.image)
-        return amount
+        return self._read_balance('Core', OCR_SHOP_CORE)
 
     def status_get_voucher(self):
         """

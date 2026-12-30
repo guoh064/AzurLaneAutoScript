@@ -4,6 +4,7 @@ import module.config.server as server
 from module.base.button import ButtonGrid
 from module.base.timer import Timer
 from module.base.utils import *
+from module.config.resource import record_resources
 from module.config.utils import get_server_next_update
 from module.logger import logger
 from module.ocr.ocr import Digit, DigitCounter
@@ -146,10 +147,12 @@ class ActionPointHandler(UI, MapEventHandler):
             self.config.override(OpsiGeneral_DoRandomMapEvent=False)
 
     def action_point_safe_get(self):
+        visible = False
         timeout = Timer(3, count=6).start()
         for _ in self.loop():
             # End
             if self.is_current_ap_visible():
+                visible = True
                 break
             if timeout.reached():
                 logger.warning('Get action points timeout, wait is_current_ap_visible timeout')
@@ -181,19 +184,14 @@ class ActionPointHandler(UI, MapEventHandler):
             if self._action_point_current > 600:
                 continue
 
-            oil, boxes = self._action_point_box[0], self._action_point_box[1:]
-            # Having boxes
-            if sum(boxes) > 0:
-                if oil > 100:
-                    break
-                else:
-                    # [11, 0, 1, 0]
-                    continue
-            # Or having oil
-            # Might be 0 or 1 when page is not fully loaded
-            # [1, 0, 0, 0]
-            if oil > 100:
-                break
+            # Oil can still be loading, even when AP boxes are visible.
+            oil = self._action_point_box[0]
+            if oil <= 100:
+                continue
+            if visible:
+                record_resources(self.config, Oil=oil,
+                                 ActionPoint=(self._action_point_current, self._action_point_total))
+            break
 
     @staticmethod
     def action_point_get_cost(zone, pinned):

@@ -5,6 +5,7 @@ from module.base.decorator import cached_property
 import module.config.server as server
 from module.base.timer import Timer
 from module.config.config import Function
+from module.config.resource import record_resources
 from module.config.utils import get_server_next_update
 from module.logger import logger
 from module.map.map_grids import SelectedGrids
@@ -86,16 +87,18 @@ class OSStatus(UI):
                 # OCR may get 0 or 1 when amount is not immediately loaded
                 logger.info('Yellow coins less than 100, assuming it is an ocr error')
                 continue
-            else:
-                break
+            record_resources(self.config, YellowCoin=yellow_coins)
+            break
 
         return yellow_coins
 
     def get_purple_coins(self) -> int:
         if self.appear(OS_SHOP_CHECK):
-            return OCR_OS_SHOP_PURPLE_COINS.ocr(self.device.image)
+            amount = OCR_OS_SHOP_PURPLE_COINS.ocr(self.device.image)
         else:
-            return OCR_SHOP_PURPLE_COINS.ocr(self.device.image)
+            amount = OCR_SHOP_PURPLE_COINS.ocr(self.device.image)
+        record_resources(self.config, PurpleCoin=amount)
+        return amount
 
     def os_shop_get_coins(self):
         self._shop_yellow_coins = self.get_yellow_coins()

@@ -8,6 +8,7 @@ from module.base.button import ButtonGrid
 from module.base.decorator import cached_property
 from module.base.timer import Timer
 from module.base.utils import color_similarity_2d, crop
+from module.config.resource import record_resources
 from module.config.utils import server_time_offset
 from module.exception import GameStuckError
 from module.logger import logger
@@ -267,6 +268,7 @@ class EventShopUI(ShopUI):
             ocr = Digit(SHOP_OCR_OIL, name='OCR_OIL', letter=(247, 247, 247), threshold=128)
             amount = ocr.ocr(self.device.image)
             if amount >= 100:
+                record_resources(self.config, Oil=amount)
                 break
 
         return amount
