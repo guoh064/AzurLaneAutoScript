@@ -52,6 +52,34 @@ Overview:
   Waiting:
   NoTask:
 
+Dashboard:
+  Title:
+  Expand:
+  Collapse:
+  NoData:
+  TimeError:
+  JustNow:
+  MinutesAgo:
+  HoursAgo:
+  DaysAgo:
+  LongTimeAgo:
+  Port:
+  Event:
+  OpSi:
+  Shop:
+  Oil:
+  Coin:
+  Gem:
+  Cube:
+  Pt:
+  ActionPoint:
+  YellowCoin:
+  PurpleCoin:
+  Merit:
+  Medal:
+  Core:
+  GuildCoin:
+
 AddAlas:
   PopupTitle:
   NewName:

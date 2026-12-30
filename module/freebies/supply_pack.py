@@ -3,6 +3,7 @@ from calendar import day_name
 from module.base.timer import Timer
 from module.campaign.campaign_status import CampaignStatus
 from module.combat.assets import GET_ITEMS_1, GET_ITEMS_2
+from module.config.resource import record_resources
 from module.config.utils import get_server_weekday
 from module.freebies.assets import *
 from module.logger import logger
@@ -140,6 +141,7 @@ class SupplyPack_250814(SupplyPack):
             ocr = Digit(SHOP_OCR_OIL, name='OCR_OIL', letter=(247, 247, 247), threshold=128)
             amount = ocr.ocr(self.device.image)
             if amount >= 100:
+                record_resources(self.config, Oil=amount)
                 break
 
         return amount

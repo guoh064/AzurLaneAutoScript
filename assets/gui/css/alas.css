@@ -388,6 +388,7 @@ pre.rich-traceback-code {
 #pywebio-scope-pending,
 #pywebio-scope-waiting,
 #pywebio-scope-scheduler-bar,
+#pywebio-scope-dashboard,
 #pywebio-scope-log-bar,
 #pywebio-scope-log,
 #pywebio-scope-daemon-overview #pywebio-scope-groups {
@@ -446,6 +447,129 @@ pre.rich-traceback-code {
     overflow-y: auto;
     grid-template-rows: auto 1fr;
 
+}
+
+#pywebio-scope-logs:has(> #pywebio-scope-dashboard) {
+    grid-template-rows: auto auto minmax(10rem, 1fr);
+    grid-template-columns: minmax(0, 1fr);
+}
+
+#pywebio-scope-dashboard {
+    padding: .75rem min(1rem, 4%);
+}
+
+details.resource-dashboard {
+    padding: 0;
+}
+
+.resource-dashboard summary {
+    margin: 0;
+    display: block;
+    cursor: pointer;
+    list-style: none;
+    padding: 0;
+}
+
+.resource-dashboard summary::-webkit-details-marker,
+.resource-dashboard:not([open]) .collapse-label,
+.resource-dashboard:not([open]) > .resource-grid,
+.resource-dashboard[open] .expand,
+.resource-dashboard[open] summary .resource-grid {
+    display: none;
+}
+
+.resource-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 1.25rem;
+}
+
+.resource-title > span {
+    color: var(--resource-accent);
+    font-size: .875rem;
+}
+
+.resource-title > span::after {
+    content: "";
+    display: inline-block;
+    width: .45rem;
+    height: .45rem;
+    margin: 0 .25rem .18rem .5rem;
+    border: solid currentColor;
+    border-width: 0 1.5px 1.5px 0;
+    transform: rotate(45deg);
+}
+
+.resource-title .collapse-label::after {
+    transform: rotate(225deg);
+    margin-bottom: 0;
+}
+
+.resource-dashboard .resource-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(clamp(6.375rem, 50% - .25rem, 8rem), 1fr));
+    gap: .75rem .5rem;
+    margin: .75rem 0 0;
+}
+
+.resource-grid section {
+    display: contents;
+}
+
+.resource {
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    font-size: .875rem;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+    line-height: 1.4;
+}
+
+.resource[data-resource="Oil"] { --resource-color: #000; }
+.resource[data-resource="Coin"] { --resource-color: #fa3; }
+.resource[data-resource="Gem"] { --resource-color: #f33; }
+.resource[data-resource="Cube"] { --resource-color: #3ff; }
+.resource[data-resource="Pt"] { --resource-color: #00bfff; }
+.resource[data-resource="ActionPoint"] { --resource-color: #00f; }
+.resource[data-resource="YellowCoin"] { --resource-color: #f80; }
+.resource[data-resource="PurpleCoin"] { --resource-color: #70b; }
+.resource[data-resource="Merit"] { --resource-color: #ff0; }
+.resource[data-resource="Medal"] { --resource-color: #fd0; }
+.resource[data-resource="Core"],
+.resource[data-resource="GuildCoin"] { --resource-color: #aaa; }
+
+.resource-name::before {
+    content: "";
+    display: inline-block;
+    width: .5rem;
+    height: .5rem;
+    margin-right: .375rem;
+    vertical-align: .0625rem;
+    border-radius: 50%;
+    background-color: var(--resource-color);
+    box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 30%, transparent);
+}
+
+.resource strong {
+    font-size: clamp(1rem, 15.5cqi, 1.125rem);
+    font-weight: 600;
+}
+
+.resource small {
+    white-space: nowrap;
+}
+
+.resource small,
+.resource time {
+    font-size: .75rem;
+    color: var(--resource-muted);
+}
+
+.resource.empty strong {
+    color: var(--resource-muted);
+    font-weight: 400;
 }
 
 [id^="pywebio-scope-overview-task_"] {

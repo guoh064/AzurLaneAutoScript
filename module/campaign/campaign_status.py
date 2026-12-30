@@ -8,6 +8,7 @@ import module.config.server as server
 from module.base.timer import Timer
 from module.base.utils import color_similar, get_color
 from module.campaign.assets import OCR_COIN, OCR_EVENT_PT, OCR_OIL, OCR_OIL_CHECK
+from module.config.resource import record_resources
 from module.logger import logger
 from module.ocr.ocr import Digit, Ocr
 from module.ui.ui import UI
@@ -55,6 +56,7 @@ class CampaignStatus(UI):
         if res:
             pt = int(res.group(1))
             logger.attr('Event_PT', pt)
+            record_resources(self.config, Pt=pt)
             return pt
         else:
             logger.warning(f'Invalid pt result: {pt}')
@@ -79,6 +81,7 @@ class CampaignStatus(UI):
 
             amount = OCR_COIN.ocr(self.device.image)
             if amount >= 100:
+                record_resources(self.config, Coin=amount)
                 break
 
         return amount
@@ -126,6 +129,7 @@ class CampaignStatus(UI):
 
             amount = self._get_oil()
             if amount >= 100:
+                record_resources(self.config, Oil=amount)
                 break
 
         return amount

@@ -133,6 +133,12 @@ pre.rich-traceback-code {
     border: 1px solid lightgrey;
 }
 
+#pywebio-scope-dashboard {
+    --resource-accent: #615ba4;
+    --resource-muted: #656b75;
+}
+
+#pywebio-scope-dashboard,
 #pywebio-scope-scheduler-bar,
 #pywebio-scope-log-bar,
 #pywebio-scope-log,

@@ -1,6 +1,7 @@
 from module.base.timer import Timer
 from module.campaign.campaign_status import OCR_COIN
 from module.combat.assets import GET_SHIP
+from module.config.resource import record_resources
 from module.exception import ScriptError
 from module.gacha.assets import *
 from module.gacha.ui import GachaUI
@@ -300,6 +301,7 @@ class RewardGacha(GachaUI, Retirement):
         # OCR Gold and Cubes
         self.build_coin_count = OCR_COIN.ocr(self.device.image)
         self.build_cube_count = OCR_BUILD_CUBE_COUNT.ocr(self.device.image)
+        record_resources(self.config, Coin=self.build_coin_count, Cube=self.build_cube_count)
 
         # Transition to appropriate target construction pool
         # Returns appropriate costs for gacha as well

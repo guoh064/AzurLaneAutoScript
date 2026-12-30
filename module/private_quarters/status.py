@@ -30,8 +30,7 @@ class PQStatus(ShopStatus):
         Pages:
             in:
         """
-        amount = OCR_SHOP_GOLD_COINS.ocr(self.device.image)
-        return amount
+        return self._read_balance('Coin', OCR_SHOP_GOLD_COINS)
 
     def status_get_gems(self):
         """
@@ -41,8 +40,7 @@ class PQStatus(ShopStatus):
         Pages:
             in: page_shop, medal shop
         """
-        amount = OCR_SHOP_GEMS.ocr(self.device.image)
-        return amount
+        return self._read_balance('Gem', OCR_SHOP_GEMS)
 
     def status_get_daily_count(self):
         """

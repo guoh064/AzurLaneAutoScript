@@ -863,6 +863,9 @@ class ConfigUpdater:
             dict:
         """
         old = read_file(filepath_config(config_name))
+        if not is_template and 'Resource' in old:
+            from module.config.resource import import_resources
+            import_resources(config_name, old['Resource'])
         new = self.config_update(old, is_template=is_template)
         # The updated config did not write into file, although it doesn't matters.
         # Commented for performance issue

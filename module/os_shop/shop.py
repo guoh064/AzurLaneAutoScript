@@ -4,7 +4,7 @@ from module.config.utils import get_os_reset_remain
 from module.exception import GameStuckError, ScriptError
 from module.logger import logger
 from module.os_shop.akashi_shop import AkashiShop
-from module.os_shop.assets import PORT_SUPPLY_CHECK, SHOP_BUY_CONFIRM
+from module.os_shop.assets import OS_SHOP_CHECK, PORT_SUPPLY_CHECK, SHOP_BUY_CONFIRM
 from module.os_shop.port_shop import PortShop
 from module.os_shop.ui import OS_SHOP_SCROLL
 from module.shop.assets import AMOUNT_MAX, AMOUNT_MINUS, AMOUNT_PLUS, SHOP_BUY_CONFIRM_AMOUNT, SHOP_BUY_CONFIRM as OS_SHOP_BUY_CONFIRM, SHOP_CLICK_SAFE_AREA
@@ -260,6 +260,9 @@ class OSShop(PortShop, AkashiShop):
                 logger.info(f'Bought item: {_item.name}.')
                 skip_get_coins = False
                 count += 1
+                # Normally the next selection reads the post-purchase balance.
+                if not items and self.appear(OS_SHOP_CHECK):
+                    self.os_shop_get_coins()
             else:
                 logger.warning(f'Item {_item.name} cant be bought, skip.')
             self.device.click_record.clear()
